@@ -85,8 +85,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun signMessage(host: ComponentActivity, message: String) = host.lifecycleScope.launch {
         perform {
             val address = checkNotNull(_uiState.value.address)
-            val signature = seekerConnect.signMessages(host, listOf(address), listOf(message.encodeToByteArray())).single()
-            "Signed. Signature ${Base58.encodeToString(signature).take(12)}…"
+            val signed = seekerConnect.signMessages(host, listOf(address), listOf(message.encodeToByteArray())).single()
+            // A wallet returns either the 64-byte signature or the message with the signature appended.
+            if (signed.size < SIGNATURE_BYTES) {
+                "The wallet returned ${signed.size} bytes, which is too short to hold a signature."
+            } else {
+                val signature = signed.copyOfRange(signed.size - SIGNATURE_BYTES, signed.size)
+                "Signed by ${address.take(4)}…${address.takeLast(4)}. Signature ${Base58.encodeToString(signature).take(12)}…"
+            }
         }
     }
 
@@ -131,5 +137,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val IDENTITY_URI = "https://crumbs.invalid"
+        const val SIGNATURE_BYTES = 64
     }
 }

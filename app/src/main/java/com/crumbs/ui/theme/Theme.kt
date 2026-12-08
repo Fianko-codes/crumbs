@@ -13,6 +13,8 @@ private val LightColorScheme = lightColorScheme(
     onPrimaryContainer = CrustDeep,
     secondary = InkSoft,
     onSecondary = Paper,
+    secondaryContainer = Butter,
+    onSecondaryContainer = CrustDeep,
     tertiary = Leaf,
     onTertiary = Paper,
     background = Paper,
@@ -22,7 +24,7 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = PaperDim,
     onSurfaceVariant = InkSoft,
     outline = InkSoft,
-    outlineVariant = PaperDim,
+    outlineVariant = PaperLine,
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -32,6 +34,8 @@ private val DarkColorScheme = darkColorScheme(
     onPrimaryContainer = Butter,
     secondary = CreamSoft,
     onSecondary = Night,
+    secondaryContainer = NightLine,
+    onSecondaryContainer = Butter,
     tertiary = LeafBright,
     onTertiary = Night,
     background = Night,
