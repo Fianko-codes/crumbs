@@ -5,8 +5,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
-/** A practice payment the Simulate button can post. */
-data class SamplePayment(val label: String, val title: String, val text: String) {
+/** A practice payment the Simulate button can post. [name] and [amount] label its key. */
+data class SamplePayment(val name: String, val amount: String, val title: String, val text: String) {
     fun notice(context: Context) = Notice(title = title, text = text, sourcePackage = context.packageName)
 }
 
@@ -19,9 +19,9 @@ data class SamplePayment(val label: String, val title: String, val text: String)
  */
 object PaymentSimulator {
     val samples = listOf(
-        SamplePayment("Google Play $7.49", "Google Play", "$7.49 with Visa ••4242"),
-        SamplePayment("McDonald's $9.30", "McDonald's", "$9.30 with Visa ••4242"),
-        SamplePayment("Corner shop $4.25", "Card payment", "You paid $4.25 at Sunrise Corner Shop"),
+        SamplePayment("Google Play", "$7.49", "Google Play", "$7.49 with Visa ••4242"),
+        SamplePayment("McDonald's", "$9.30", "McDonald's", "$9.30 with Visa ••4242"),
+        SamplePayment("Corner shop", "$4.25", "Card payment", "You paid $4.25 at Sunrise Corner Shop"),
     )
 
     private const val LISTENER_WAIT_MS = 3_000L

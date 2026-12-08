@@ -4,37 +4,36 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.crumbs.PaymentsUiState
 import com.crumbs.WalletUiState
 import com.crumbs.payments.CapturePath
@@ -43,8 +42,32 @@ import com.crumbs.payments.Crumb
 import com.crumbs.payments.Destination
 import com.crumbs.payments.Money
 import com.crumbs.payments.Payment
+import com.crumbs.ui.receipt.CounterKey
+import com.crumbs.ui.receipt.DashedRule
+import com.crumbs.ui.receipt.DoubleRule
+import com.crumbs.ui.receipt.InkButton
+import com.crumbs.ui.receipt.InkLink
+import com.crumbs.ui.receipt.LeaderRow
+import com.crumbs.ui.receipt.PrimaryKey
+import com.crumbs.ui.receipt.PrintReveal
+import com.crumbs.ui.receipt.ReceiptPaper
+import com.crumbs.ui.receipt.Stamp
+import com.crumbs.ui.receipt.highlighter
+import com.crumbs.ui.receipt.trimLine
+import com.crumbs.ui.theme.Counter
+import com.crumbs.ui.theme.CounterLine
+import com.crumbs.ui.theme.CounterSlot
+import com.crumbs.ui.theme.CounterTextFaded
 import com.crumbs.ui.theme.CrumbsTheme
+import com.crumbs.ui.theme.Ink
+import com.crumbs.ui.theme.InkFaded
+import com.crumbs.ui.theme.PaperRule
+import com.crumbs.ui.theme.ReceiptType
 import com.solanamobile.seekerconnect.compose.SeekerConnectButton
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 data class HomeActions(
     val onConnect: () -> Unit = {},
@@ -56,6 +79,12 @@ data class HomeActions(
     val onOpenAppInfo: () -> Unit = {},
 )
 
+private val SlotHeight = 12.dp
+
+/**
+ * The whole app is one till receipt hanging out of a printer, with the keys on the counter below it.
+ * A new crumb prints at the top of the paper and the older ones move down.
+ */
 @Composable
 fun HomeScreen(
     wallet: WalletUiState,
@@ -63,208 +92,336 @@ fun HomeScreen(
     actions: HomeActions,
     modifier: Modifier = Modifier,
 ) {
+    val scroll = rememberScrollState()
+    val latest = payments.crumbs.firstOrNull()
+    LaunchedEffect(latest?.id) { if (latest != null) scroll.animateScrollTo(0) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .semantics { testTagsAsResourceId = true }
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .background(Counter)
+            .semantics { testTagsAsResourceId = true },
     ) {
-        Header()
-        WalletCard(wallet, actions)
-        AccessCard(payments, actions)
-        SimulateCard(payments, actions)
-        payments.crumbs.firstOrNull()?.let { LatestCrumb(it) }
-        if (payments.crumbs.size > 1) EarlierCrumbs(payments.crumbs.drop(1))
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .padding(horizontal = 14.dp),
+            ) {
+                Spacer(Modifier.height(SlotHeight - 2.dp))
+                ReceiptPaper {
+                    Masthead()
+                    Spacer(Modifier.height(18.dp))
+                    WalletLines(wallet, actions)
+                    ListeningLine(payments)
+                    DashedRule()
+                    PrintReveal(key = latest?.id) {
+                        Column(Modifier.fillMaxWidth()) {
+                            if (latest == null) NoCrumbs() else LatestCrumb(latest)
+                        }
+                    }
+                    if (payments.crumbs.size > 1) EarlierCrumbs(payments.crumbs.drop(1))
+                    if (payments.crumbs.isNotEmpty()) Total(payments.crumbs)
+                    DashedRule()
+                    HearingRealPayments(payments, actions)
+                    DashedRule()
+                    SignOff()
+                }
+                Spacer(Modifier.height(30.dp))
+            }
+            PrinterSlot(Modifier.align(Alignment.TopCenter))
+            // The shadow the key panel throws on the paper that runs down behind it.
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.3f)))),
+            )
+        }
+        CounterKeys(payments, actions)
+    }
+}
+
+/** The mouth of the printer. The paper comes out from under it and scrolls back in. */
+@Composable
+private fun PrinterSlot(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 5.dp)
+                .height(SlotHeight)
+                .clip(RoundedCornerShape(bottomStart = 5.dp, bottomEnd = 5.dp))
+                .background(CounterSlot)
+                .drawBehind {
+                    val lip = 1.dp.toPx()
+                    drawLine(CounterLine, Offset(0f, size.height - lip / 2), Offset(size.width, size.height - lip / 2), lip)
+                },
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .height(12.dp)
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.26f), Color.Transparent))),
+        )
+    }
+}
+
+@Composable
+private fun Masthead() {
+    Box(Modifier.fillMaxWidth()) {
+        Column {
+            Text("Crumbs", style = ReceiptType.wordmark)
+            Text("ROUND-UPS IN THE COMPANY\nYOU JUST PAID", style = ReceiptType.note)
+        }
+        Stamp(
+            lines = listOf("PRACTICE TOKENS", "SOLANA DEVNET"),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun WalletLines(wallet: WalletUiState, actions: HomeActions) {
+    val address = wallet.address
+    if (address == null) {
+        Text("Sign in with a Solana wallet. Devnet only, so nothing is spent.", style = ReceiptType.note)
+        Spacer(Modifier.height(10.dp))
+        SeekerConnectButton(onClick = actions.onConnect, enabled = !wallet.isLoading, darkTheme = false)
+        Spacer(Modifier.height(16.dp))
+    } else {
+        LeaderRow(
+            left = "WALLET",
+            right = "${address.take(4)}…${address.takeLast(4)}",
+            rightModifier = Modifier.testTag("wallet_address"),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            InkLink("Sign a test message", actions.onSignMessage, enabled = !wallet.isLoading)
+            InkLink("Disconnect", actions.onDisconnect, enabled = !wallet.isLoading)
+        }
+    }
+    wallet.message?.let {
+        Text(
+            it,
+            style = ReceiptType.note,
+            modifier = Modifier
+                .testTag("wallet_message")
+                .padding(bottom = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun ListeningLine(payments: PaymentsUiState) {
+    LeaderRow(
+        left = "LISTENING FOR PAYMENTS",
+        right = when {
+            !payments.notificationAccess -> "OFF"
+            payments.listenerConnected -> "ON"
+            else -> "STARTING"
+        },
+        style = ReceiptType.lineStrong,
+        rightModifier = Modifier.testTag("access_status"),
+    )
+}
+
+@Composable
+private fun NoCrumbs() {
+    Text(
+        text = "0¢",
+        style = ReceiptType.crumb,
+        color = PaperRule,
+        modifier = Modifier.trimLine(ReceiptType.crumbTrimTop, ReceiptType.crumbTrimBottom),
+    )
+    Text("No crumbs yet", style = ReceiptType.crumbFor, color = InkFaded)
+    Spacer(Modifier.height(10.dp))
+    Text(
+        "Press Simulate a payment. It posts a real notification on this phone, the way a bank or wallet app would.",
+        style = ReceiptType.note,
+    )
+}
+
+@Composable
+private fun LatestCrumb(crumb: Crumb) {
+    Column(
+        Modifier.clearAndSetSemantics {
+            contentDescription = crumb.headline
+            testTag = "crumb_headline"
+        },
+    ) {
+        Text(
+            text = Money.crumb(crumb.cents),
+            style = ReceiptType.crumb,
+            modifier = Modifier
+                .highlighter(top = 0.14f, bottom = 0.9f)
+                .trimLine(ReceiptType.crumbTrimTop, ReceiptType.crumbTrimBottom),
+        )
+        Text("for ${crumb.destination.label}", style = ReceiptType.crumbFor)
+    }
+    Spacer(Modifier.height(16.dp))
+    LeaderRow(crumb.payment.merchant.uppercase(), Money.dollars(crumb.payment.amountCents))
+    LeaderRow("ROUNDED UP TO", Money.dollars(crumb.payment.amountCents + crumb.cents))
+    val path = pathName(crumb.path)
+    LeaderRow(
+        left = "PATH",
+        right = path.uppercase(),
+        style = ReceiptType.lineStrong,
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = "Path: $path"
+            testTag = "crumb_path"
+        },
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(crumb.pathNote, style = ReceiptType.note)
+    Spacer(Modifier.height(4.dp))
+    Text(remember(crumb.atMillis) { printedAt(crumb.atMillis) }, style = ReceiptType.note)
+}
+
+@Composable
+private fun EarlierCrumbs(crumbs: List<Crumb>) {
+    DashedRule()
+    Text("EARLIER", style = ReceiptType.note)
+    Spacer(Modifier.height(8.dp))
+    crumbs.take(8).forEach { crumb ->
+        LeaderRow(crumb.destination.label.uppercase(), Money.crumb(crumb.cents), style = ReceiptType.lineStrong)
+        Text(
+            "${Money.dollars(crumb.payment.amountCents)} at ${crumb.payment.merchant} · " + when (crumb.path) {
+                CapturePath.LISTENER -> "listener"
+                CapturePath.DIRECT -> "parser"
+            },
+            style = ReceiptType.note,
+        )
         Spacer(Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun Header() {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("Crumbs", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(
-            "Every payment rounds up into a crumb of the company you paid.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun Card(modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.surfaceVariant, content: @Composable () -> Unit) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(color)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) { content() }
-}
-
-@Composable
-private fun Label(text: String) {
+private fun Total(crumbs: List<Crumb>) {
+    DoubleRule()
+    LeaderRow(
+        left = "CRUMBS SO FAR",
+        right = Money.dollars(crumbs.sumOf { it.cents.toLong() }),
+        style = ReceiptType.total,
+        rightModifier = Modifier.highlighter(top = 0.16f, bottom = 0.9f, overhang = 2.dp),
+        baselineFromBottom = 8.dp,
+    )
     Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        letterSpacing = 1.2.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (crumbs.size == 1) "1 PAYMENT ROUNDED UP" else "${crumbs.size} PAYMENTS ROUNDED UP",
+        style = ReceiptType.note,
     )
 }
 
+/** How to let Crumbs hear payments it did not post itself, including the detour Android adds for file installs. */
 @Composable
-private fun WalletCard(wallet: WalletUiState, actions: HomeActions) {
-    Card {
-        Label("Wallet · devnet, practice tokens")
-        if (wallet.address == null) {
-            Text("Sign in with a Solana wallet. Nothing is spent on devnet.", style = MaterialTheme.typography.bodyMedium)
-            SeekerConnectButton(onClick = actions.onConnect, enabled = !wallet.isLoading)
-        } else {
-            Text(
-                "Connected: ${wallet.address.take(4)}…${wallet.address.takeLast(4)}",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.testTag("wallet_address"),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = actions.onSignMessage, enabled = !wallet.isLoading) { Text("Sign a test message") }
-                TextButton(onClick = actions.onDisconnect, enabled = !wallet.isLoading) { Text("Disconnect") }
-            }
-        }
-        wallet.message?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("wallet_message"))
-        }
-    }
-}
-
-@Composable
-private fun AccessCard(payments: PaymentsUiState, actions: HomeActions) {
-    Card {
-        Label("Notification access")
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(if (payments.notificationAccess) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline),
-            )
-            Text(
-                when {
-                    !payments.notificationAccess -> "Off"
-                    payments.listenerConnected -> "On, listening for payments"
-                    else -> "On, listener starting"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.testTag("access_status"),
-            )
-        }
+private fun HearingRealPayments(payments: PaymentsUiState, actions: HomeActions) {
+    Text("HEARING REAL PAYMENTS", style = ReceiptType.lineStrong)
+    Spacer(Modifier.height(6.dp))
+    if (payments.notificationAccess) {
         Text(
-            if (payments.notificationAccess) {
-                "Crumbs reads payment notifications on this phone. Nothing about a purchase leaves it."
-            } else {
-                "Crumbs works without it: Simulate hands the text straight to the parser. Turn it on to hear real payments. " +
-                    "Matching happens on this phone and nothing about a purchase leaves it."
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            "On. Crumbs reads payment notifications as they arrive and matches them on this phone.",
+            style = ReceiptType.note,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = actions.onOpenNotificationAccess) { Text("Notification access") }
-            TextButton(onClick = actions.onOpenAppInfo) { Text("App info") }
+        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            InkLink("Notification access", actions.onOpenNotificationAccess)
+            InkLink("App info", actions.onOpenAppInfo)
+        }
+    } else {
+        Text("Optional. Simulate works either way.", style = ReceiptType.note)
+        Spacer(Modifier.height(10.dp))
+        Step("1", "Open notification access and turn on Crumbs.")
+        Spacer(Modifier.height(10.dp))
+        Text("IF THE SWITCH IS GREY", style = ReceiptType.note)
+        Spacer(Modifier.height(6.dp))
+        Step("2", "Tap it anyway. Android says \"App was denied access\". Tap OK and come back.")
+        Step("3", "Open App info, tap the three dots, then \"Allow restricted settings\".")
+        Step("4", "Open notification access again and turn the switch on.")
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            InkButton("Notification access", actions.onOpenNotificationAccess, Modifier.weight(1.5f))
+            InkButton("App info", actions.onOpenAppInfo, Modifier.weight(1f))
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SimulateCard(payments: PaymentsUiState, actions: HomeActions) {
-    Card {
-        Label("Practice payment")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Step(number: String, text: String) {
+    Row(Modifier.padding(bottom = 6.dp)) {
+        Text(number, style = ReceiptType.lineStrong, modifier = Modifier.width(22.dp))
+        Text(text, style = ReceiptType.note, color = Ink, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+@Composable
+private fun SignOff() {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("* * *  KEEP THE CHANGE  * * *", style = ReceiptType.lineStrong)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "YOUR NOTIFICATIONS ARE READ ON THIS PHONE\nAND NEVER LEAVE IT",
+            style = ReceiptType.note,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The keys on the counter: pick a practice payment, then ring it up. */
+@Composable
+private fun CounterKeys(payments: PaymentsUiState, actions: HomeActions) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Counter)
+            .drawBehind {
+                val lip = 1.dp.toPx()
+                drawLine(CounterLine, Offset(0f, lip / 2), Offset(size.width, lip / 2), lip)
+            }
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("PRACTICE PAYMENT", style = ReceiptType.key, color = CounterTextFaded)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             payments.samples.forEachIndexed { index, sample ->
-                FilterChip(
+                CounterKey(
+                    top = sample.name,
+                    bottom = sample.amount,
                     selected = index == payments.selectedSample,
                     onClick = { actions.onSelectSample(index) },
-                    label = { Text(sample.label) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("sample_$index"),
                 )
             }
         }
-        Button(
+        PrimaryKey(
+            text = if (payments.simulating) "Listening…" else "Simulate a payment",
             onClick = actions.onSimulate,
+            modifier = Modifier.testTag("simulate"),
             enabled = !payments.simulating,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("simulate"),
-        ) {
-            Text(if (payments.simulating) "Waiting for the listener…" else "Simulate a payment")
-        }
-        Text(
-            "Posts a real notification on this phone, exactly as a bank or wallet app would.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-@Composable
-private fun LatestCrumb(crumb: Crumb) {
-    Card(color = MaterialTheme.colorScheme.primaryContainer) {
-        Label("Latest crumb")
-        Text(
-            crumb.headline,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.testTag("crumb_headline"),
-        )
-        Text(
-            "${crumb.payment.merchant} charged ${Money.dollars(crumb.payment.amountCents)}, rounded up to the next dollar.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-        PathLine(crumb)
-    }
+private fun pathName(path: CapturePath): String = when (path) {
+    CapturePath.LISTENER -> "notification listener"
+    CapturePath.DIRECT -> "straight to the parser"
 }
 
-@Composable
-private fun PathLine(crumb: Crumb) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            "Path: " + when (crumb.path) {
-                CapturePath.LISTENER -> "notification listener"
-                CapturePath.DIRECT -> "straight to the parser"
-            },
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.testTag("crumb_path"),
-        )
-        Text(crumb.pathNote, style = MaterialTheme.typography.bodySmall)
-    }
-}
+private val PrintedAt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy  HH:mm", Locale.US)
 
-@Composable
-private fun EarlierCrumbs(crumbs: List<Crumb>) {
-    Card {
-        Label("Earlier")
-        crumbs.take(8).forEach { crumb ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(crumb.headline, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    when (crumb.path) {
-                        CapturePath.LISTENER -> "listener"
-                        CapturePath.DIRECT -> "parser"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
+/** 1765202400000 -> "08 DEC 2026  14:00" in the phone's own time zone. */
+private fun printedAt(millis: Long): String =
+    PrintedAt.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())).uppercase(Locale.US)
 
-@Preview(showBackground = true)
+@Preview(widthDp = 411, heightDp = 914)
 @Composable
 private fun HomeScreenPreview() {
     CrumbsTheme {
@@ -275,12 +432,21 @@ private fun HomeScreenPreview() {
                 listenerConnected = true,
                 crumbs = listOf(
                     Crumb(
-                        id = "1",
+                        id = "2",
                         payment = Payment("Google Play", 749),
                         cents = 51,
                         destination = Destination.Listed(Company("Alphabet", "GOOGL")),
                         path = CapturePath.LISTENER,
                         pathNote = "The notification listener caught the notification Android posted.",
+                        atMillis = 0,
+                    ),
+                    Crumb(
+                        id = "1",
+                        payment = Payment("Sunrise Corner Shop", 425),
+                        cents = 75,
+                        destination = Destination.DefaultJar,
+                        path = CapturePath.DIRECT,
+                        pathNote = "Notification access is off.",
                         atMillis = 0,
                     ),
                 ),

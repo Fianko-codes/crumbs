@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Crumbs" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- The window starts as the dark counter, so launch does not flash white before the receipt draws. -->
+    <style name="Theme.Crumbs" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/counter</item>
+    </style>
 </resources>

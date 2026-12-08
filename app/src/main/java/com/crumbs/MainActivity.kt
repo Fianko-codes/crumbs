@@ -3,9 +3,11 @@ package com.crumbs
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,13 +24,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.crumbs.payments.NotificationAccess
 import com.crumbs.ui.HomeActions
 import com.crumbs.ui.HomeScreen
+import com.crumbs.ui.theme.Counter
 import com.crumbs.ui.theme.CrumbsTheme
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The counter is dark in every system theme, so both bars always get light icons.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
 
         setContent {
             CrumbsTheme {
@@ -47,7 +54,7 @@ class MainActivity : ComponentActivity() {
                     viewModel.simulatePayment()
                 }
 
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                Scaffold(modifier = Modifier.fillMaxSize(), containerColor = Counter) { innerPadding ->
                     HomeScreen(
                         wallet = wallet,
                         payments = payments,
