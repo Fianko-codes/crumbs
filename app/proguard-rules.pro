@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Mobile Wallet Adapter and Seeker Connect resolve classes by name at runtime.
+-keep class com.solana.mobilewalletadapter.** { *; }
+-keep class com.solanamobile.** { *; }

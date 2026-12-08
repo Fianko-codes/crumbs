@@ -1,29 +1,28 @@
 package com.crumbs
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.crumbs.payments.NotificationAccess
+import com.crumbs.ui.HomeActions
+import com.crumbs.ui.HomeScreen
 import com.crumbs.ui.theme.CrumbsTheme
-import com.solanamobile.seekerconnect.compose.SeekerConnectButton
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 
 class MainActivity : ComponentActivity() {
@@ -34,14 +33,35 @@ class MainActivity : ComponentActivity() {
         setContent {
             CrumbsTheme {
                 val viewModel: MainViewModel = viewModel()
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                val wallet by viewModel.uiState.collectAsStateWithLifecycle()
+                val payments by viewModel.payments.collectAsStateWithLifecycle()
+
+                // Notification access is changed in system settings, so read it again on every return.
+                LifecycleResumeEffect(Unit) {
+                    viewModel.refreshNotificationAccess()
+                    onPauseOrDispose { }
+                }
+
+                // Simulate runs whatever the answer is. Without permission to post, it uses the parser path.
+                val askToPost = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                    viewModel.simulatePayment()
+                }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    WalletScreen(
-                        state = state,
-                        onConnect = { viewModel.connect(this) },
-                        onSignMessage = { viewModel.signMessage(this, "Hello from Crumbs!") },
-                        onDisconnect = { viewModel.disconnect() },
+                    HomeScreen(
+                        wallet = wallet,
+                        payments = payments,
+                        actions = HomeActions(
+                            onConnect = { viewModel.connect(this) },
+                            onSignMessage = { viewModel.signMessage(this, "Crumbs sign-in check") },
+                            onDisconnect = { viewModel.disconnect() },
+                            onSelectSample = viewModel::selectSample,
+                            onSimulate = {
+                                if (mayAskToPost()) askToPost.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.simulatePayment()
+                            },
+                            onOpenNotificationAccess = { open(NotificationAccess.accessSettings(this)) },
+                            onOpenAppInfo = { open(NotificationAccess.appInfo(this)) },
+                        ),
                         modifier = Modifier.padding(innerPadding),
                     )
                 }
@@ -49,74 +69,13 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-}
 
-@Composable
-fun WalletScreen(
-    state: WalletUiState,
-    onConnect: () -> Unit,
-    onSignMessage: () -> Unit,
-    onDisconnect: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "Crumbs + Seeker Connect",
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        if (state.address == null) {
-            SeekerConnectButton(onClick = onConnect, enabled = !state.isLoading)
-        } else {
-            Text(
-                text = "Connected: ${state.address.take(4)}…${state.address.takeLast(4)}",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Button(onClick = onSignMessage, enabled = !state.isLoading) {
-                Text("Sign message")
-            }
-            OutlinedButton(onClick = onDisconnect, enabled = !state.isLoading) {
-                Text("Disconnect")
-            }
-        }
-        state.message?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
+    private fun mayAskToPost(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
-@Preview(showBackground = true)
-@Composable
-fun WalletScreenDisconnectedPreview() {
-    CrumbsTheme {
-        WalletScreen(
-            state = WalletUiState(),
-            onConnect = {},
-            onSignMessage = {},
-            onDisconnect = {},
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun WalletScreenConnectedPreview() {
-    CrumbsTheme {
-        WalletScreen(
-            state = WalletUiState(address = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"),
-            onConnect = {},
-            onSignMessage = {},
-            onDisconnect = {},
-        )
+    private fun open(intent: Intent) {
+        runCatching { startActivity(intent) }
+            .onFailure { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
     }
 }

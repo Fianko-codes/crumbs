@@ -5,6 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
+import com.crumbs.payments.Crumb
+import com.crumbs.payments.CrumbLedger
+import com.crumbs.payments.NotificationAccess
+import com.crumbs.payments.PaymentListenerService
+import com.crumbs.payments.PaymentSimulator
+import com.crumbs.payments.SamplePayment
 import com.funkatronics.encoders.Base58
 import com.solanamobile.seekerconnect.DappIdentity
 import com.solanamobile.seekerconnect.SeekerConnect
@@ -27,15 +33,23 @@ data class WalletUiState(
     val message: String? = null,
 )
 
+data class PaymentsUiState(
+    val notificationAccess: Boolean = false,
+    val listenerConnected: Boolean = false,
+    val samples: List<SamplePayment> = PaymentSimulator.samples,
+    val selectedSample: Int = 0,
+    val simulating: Boolean = false,
+    val crumbs: List<Crumb> = emptyList(),
+)
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val dialogs = SeekerConnectDialogState()
 
-    // Replace with your app's own domain and host a Digital Asset Links file there so
-    // wallets can verify your app identity: https://docs.solanamobile.com/android-native/using_mobile_wallet_adapter
+    // The identity a wallet shows on its consent sheet. The URI becomes the proxy's domain once it is deployed.
     private val seekerConnect = SeekerConnect(
         SeekerConnectConfig(
-            identity = DappIdentity("Crumbs", "https://yourdapp.com", "favicon.ico"),
+            identity = DappIdentity("Crumbs", IDENTITY_URI, "favicon.ico"),
             chain = "solana:devnet",
         ),
         MwaSeekerLink(application),
@@ -46,11 +60,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(WalletUiState())
     val uiState: StateFlow<WalletUiState> = _uiState.asStateFlow()
 
+    private val _payments = MutableStateFlow(PaymentsUiState())
+    val payments: StateFlow<PaymentsUiState> = _payments.asStateFlow()
+
     init {
         seekerConnect.authorization
             .onEach { authorization -> _uiState.update { it.copy(address = authorization?.accounts?.first()?.address) } }
             .launchIn(viewModelScope)
         viewModelScope.launch { seekerConnect.restore() }
+
+        CrumbLedger.crumbs
+            .onEach { crumbs -> _payments.update { it.copy(crumbs = crumbs) } }
+            .launchIn(viewModelScope)
+        PaymentListenerService.connected
+            .onEach { connected -> _payments.update { it.copy(listenerConnected = connected) } }
+            .launchIn(viewModelScope)
+        refreshNotificationAccess()
     }
 
     fun connect(host: ComponentActivity) = host.lifecycleScope.launch {
@@ -61,12 +86,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         perform {
             val address = checkNotNull(_uiState.value.address)
             val signature = seekerConnect.signMessages(host, listOf(address), listOf(message.encodeToByteArray())).single()
-            "Signature: ${Base58.encodeToString(signature)}"
+            "Signed. Signature ${Base58.encodeToString(signature).take(12)}…"
         }
     }
 
     fun disconnect() = viewModelScope.launch {
         perform { seekerConnect.disconnect(); null }
+    }
+
+    /** Called whenever the screen comes back to the front, since access is changed in system settings. */
+    fun refreshNotificationAccess() {
+        _payments.update { it.copy(notificationAccess = NotificationAccess.isGranted(getApplication())) }
+    }
+
+    fun selectSample(index: Int) {
+        _payments.update { it.copy(selectedSample = index) }
+    }
+
+    fun simulatePayment() {
+        val state = _payments.value
+        if (state.simulating) return
+        _payments.update { it.copy(simulating = true) }
+        viewModelScope.launch {
+            try {
+                refreshNotificationAccess()
+                PaymentSimulator.run(getApplication(), state.samples[state.selectedSample])
+            } finally {
+                _payments.update { it.copy(simulating = false) }
+            }
+        }
     }
 
     private suspend fun perform(action: suspend () -> String?) {
@@ -79,5 +127,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } finally {
             _uiState.update { it.copy(isLoading = false) }
         }
+    }
+
+    private companion object {
+        const val IDENTITY_URI = "https://crumbs.invalid"
     }
 }

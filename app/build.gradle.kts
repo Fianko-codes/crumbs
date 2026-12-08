@@ -3,6 +3,13 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// The release keystore lives outside this repository. Its path and passwords come from
+// ~/.gradle/gradle.properties or the environment, never from a file in the tree.
+fun secret(property: String, env: String): String? =
+    providers.gradleProperty(property).orNull ?: providers.environmentVariable(env).orNull
+
+val releaseKeystorePath = secret("crumbsKeystorePath", "CRUMBS_KEYSTORE_PATH")
+
 android {
     namespace = "com.crumbs"
     compileSdk = 37
@@ -17,8 +24,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        // Without a keystore the release APK is left unsigned, and debug builds are unaffected.
+        if (releaseKeystorePath != null) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = secret("crumbsKeystorePwd", "CRUMBS_KEYSTORE_PWD")
+                keyAlias = secret("crumbsKeyAlias", "CRUMBS_KEY_ALIAS") ?: "crumbs"
+                keyPassword = secret("crumbsKeyPwd", "CRUMBS_KEY_PWD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

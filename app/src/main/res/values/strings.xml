@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Crumbs</string>
+    <string name="listener_label">Crumbs payment listener</string>
 </resources>
