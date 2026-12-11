@@ -83,8 +83,8 @@ The shelf prices each holding at the real token's deepest pool, and the widget s
 - **The shelf is read back from the wallet** on devnet, so it is right after a reinstall.
 - **Phone-only parts**: a `NotificationListenerService` that hears payments, parsing on the device,
   and a home-screen widget.
-- The wallet's consent sheet shows Crumbs with a verified domain, through the asset links served at
-  `proxy/public/.well-known/assetlinks.json`.
+- The app's wallet identity is the proxy's domain, which serves Digital Asset Links for the release
+  certificate (`proxy/lib/assetlinks.json`).
 
 ## What is real and what is practice
 
@@ -150,6 +150,8 @@ file in the tree.
 - The parser reads dollar amounts and a small set of payment phrasings in English.
 - The brand table has 57 companies with a token on Solana, checked on the date the app prints.
 - The replay counts no fees and uses Coingecko's price across all of a company's tokens.
+- The Fake Wallet still shows "Verification failed" for Crumbs on its consent sheet, although the
+  asset links are served. Connecting and signing are not affected. The cause is not found yet.
 - Crumbs is not in the Solana dApp Store yet.
 
 ## Credits

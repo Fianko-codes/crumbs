@@ -29,8 +29,8 @@ There is one practice mint per company, derived from the key and the ticker, so 
 Only the tickers in `lib/tickers.json` (the app's brand table) are accepted. There is no rate limit:
 the key holds devnet SOL only, and when it runs out the app says so.
 
-`public/.well-known/assetlinks.json` ties this domain to the app's signing certificate, so a wallet
-can verify the name on its consent sheet.
+`/.well-known/assetlinks.json` (from `lib/assetlinks.json`) ties this domain to the app's signing
+certificate.
 
 ## Settings
 
