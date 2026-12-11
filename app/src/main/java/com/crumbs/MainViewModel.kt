@@ -69,7 +69,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val dialogs = SeekerConnectDialogState()
 
-    // The identity a wallet shows on its consent sheet. The URI becomes the proxy's domain once it is deployed.
+    // The identity a wallet shows on its consent sheet. The proxy's domain serves the asset links that tie it to this app.
     private val seekerConnect = SeekerConnect(
         SeekerConnectConfig(
             identity = DappIdentity("Crumbs", IDENTITY_URI, "favicon.ico"),
@@ -304,7 +304,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private companion object {
-        const val IDENTITY_URI = "https://crumbs.invalid"
+        const val IDENTITY_URI = "https://crumbs-proxy.vercel.app"
         const val SIGNATURE_BYTES = 64
     }
 }

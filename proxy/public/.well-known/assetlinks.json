@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.crumbs",
+      "sha256_cert_fingerprints": [
+        "A0:8A:81:F3:CE:C2:E7:D7:5E:69:F2:92:41:79:81:F4:BD:18:1F:53:43:90:F6:FA:D9:9F:0E:0C:8A:CE:2D:7E"
+      ]
+    }
+  }
+]
