@@ -16,9 +16,15 @@ bought.** Every price and every decision on the sweep receipt is live mainnet da
 
 Data by Coingecko API.
 
-| A payment becomes a crumb | The sweep receipt | The replay | The widget |
+| A payment becomes a crumb | The sweep receipt | The shelf | The widget |
 |---|---|---|---|
-| ![A crumb](docs/screens/1-crumb.png) | ![The sweep receipt](docs/screens/2-sweep.png) | ![The replay](docs/screens/4-replay.png) | ![The widget](docs/screens/5-widget.png) |
+| ![A crumb](docs/screens/1-crumb.png) | ![The sweep receipt](docs/screens/2-sweep.png) | ![The shelf](docs/screens/4-shelf.png) | ![The widget](docs/screens/5-widget.png) |
+
+More in `docs/screens`: [the receipt after signing](docs/screens/3-swept.png) and
+[the 90-day replay](docs/screens/6-replay.png).
+
+A sweep signed in the Fake Wallet on 11 Dec 2026, with the wallet at 0 SOL and Crumbs paying the fee:
+[Rsnv5S…zf6B on Solana Explorer](https://explorer.solana.com/tx/Rsnv5SVkzoArqrwgb2YuCFmGKKTekoaqFd5H5TEAwGbgHVPyxPCj1ymQ7WrhaYjAFutCo349KuE9t5nieS5zf6B?cluster=devnet).
 
 ## Try it
 
