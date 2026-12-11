@@ -69,6 +69,22 @@ fun PrimaryKey(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     }
 }
 
+/** A quiet full-width key, outlined on the counter. */
+@Composable
+fun GhostKey(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(KeyShape)
+            .border(1.dp, CounterLine, KeyShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = ReceiptType.key, color = CounterText)
+    }
+}
+
 /** The darker lip along the bottom of a raised key. */
 private fun Modifier.keyEdge(color: androidx.compose.ui.graphics.Color): Modifier = drawBehind {
     val lip = 3.dp.toPx()

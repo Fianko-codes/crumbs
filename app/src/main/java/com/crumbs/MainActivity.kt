@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -24,6 +25,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.crumbs.payments.NotificationAccess
 import com.crumbs.ui.HomeActions
 import com.crumbs.ui.HomeScreen
+import com.crumbs.ui.SweepScreen
 import com.crumbs.ui.theme.Counter
 import com.crumbs.ui.theme.CrumbsTheme
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
@@ -42,6 +44,7 @@ class MainActivity : ComponentActivity() {
                 val viewModel: MainViewModel = viewModel()
                 val wallet by viewModel.uiState.collectAsStateWithLifecycle()
                 val payments by viewModel.payments.collectAsStateWithLifecycle()
+                val sweep by viewModel.sweep.collectAsStateWithLifecycle()
 
                 // Notification access is changed in system settings, so read it again on every return.
                 LifecycleResumeEffect(Unit) {
@@ -55,7 +58,16 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Scaffold(modifier = Modifier.fillMaxSize(), containerColor = Counter) { innerPadding ->
-                    HomeScreen(
+                    val openSweep = sweep
+                    if (openSweep != null) {
+                        BackHandler { viewModel.closeSweep() }
+                        SweepScreen(
+                            state = openSweep,
+                            onBack = viewModel::closeSweep,
+                            onCheckAgain = viewModel::openSweep,
+                            modifier = Modifier.padding(innerPadding),
+                        )
+                    } else HomeScreen(
                         wallet = wallet,
                         payments = payments,
                         actions = HomeActions(
@@ -68,6 +80,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenNotificationAccess = { open(NotificationAccess.accessSettings(this)) },
                             onOpenAppInfo = { open(NotificationAccess.appInfo(this)) },
+                            onOpenSweep = viewModel::openSweep,
                         ),
                         modifier = Modifier.padding(innerPadding),
                     )

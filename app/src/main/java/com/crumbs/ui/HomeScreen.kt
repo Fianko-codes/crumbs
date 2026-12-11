@@ -51,7 +51,7 @@ import com.crumbs.ui.receipt.InkLink
 import com.crumbs.ui.receipt.LeaderRow
 import com.crumbs.ui.receipt.PrimaryKey
 import com.crumbs.ui.receipt.PrintReveal
-import com.crumbs.ui.receipt.ReceiptPaper
+import com.crumbs.ui.receipt.ReceiptScaffold
 import com.crumbs.ui.receipt.Stamp
 import com.crumbs.ui.receipt.highlighter
 import com.crumbs.ui.receipt.trimLine
@@ -78,9 +78,8 @@ data class HomeActions(
     val onSimulate: () -> Unit = {},
     val onOpenNotificationAccess: () -> Unit = {},
     val onOpenAppInfo: () -> Unit = {},
+    val onOpenSweep: () -> Unit = {},
 )
-
-private val SlotHeight = 12.dp
 
 /**
  * The whole app is one till receipt hanging out of a printer, with the keys on the counter below it.
@@ -97,81 +96,39 @@ fun HomeScreen(
     val latest = payments.crumbs.firstOrNull()
     LaunchedEffect(latest?.id) { if (latest != null) scroll.animateScrollTo(0) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Counter)
-            .semantics { testTagsAsResourceId = true },
+    ReceiptScaffold(
+        modifier = modifier,
+        scroll = scroll,
+        keys = { CounterKeys(payments, actions) },
     ) {
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scroll)
-                    .padding(horizontal = 14.dp),
-            ) {
-                Spacer(Modifier.height(SlotHeight - 2.dp))
-                ReceiptPaper {
-                    Masthead()
-                    Spacer(Modifier.height(18.dp))
-                    WalletLines(wallet, actions)
-                    ListeningLine(payments)
-                    DashedRule()
-                    PrintReveal(key = latest?.id) {
-                        Column(Modifier.fillMaxWidth()) {
-                            if (latest == null) NoCrumbs() else LatestCrumb(latest)
-                        }
-                    }
-                    if (payments.crumbs.size > 1) EarlierCrumbs(payments.crumbs.drop(1))
-                    if (payments.crumbs.isNotEmpty()) Total(payments.crumbs)
-                    DashedRule()
-                    HearingRealPayments(payments, actions)
-                    DashedRule()
-                    SignOff()
-                }
-                Spacer(Modifier.height(30.dp))
+        Masthead()
+        Spacer(Modifier.height(18.dp))
+        WalletLines(wallet, actions)
+        ListeningLine(payments)
+        DashedRule()
+        PrintReveal(key = latest?.id) {
+            Column(Modifier.fillMaxWidth()) {
+                if (latest == null) NoCrumbs() else LatestCrumb(latest)
             }
-            PrinterSlot(Modifier.align(Alignment.TopCenter))
-            // The shadow the key panel throws on the paper that runs down behind it.
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.3f)))),
-            )
         }
-        CounterKeys(payments, actions)
-    }
-}
-
-/** The mouth of the printer. The paper comes out from under it and scrolls back in. */
-@Composable
-private fun PrinterSlot(modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 5.dp)
-                .height(SlotHeight)
-                .clip(RoundedCornerShape(bottomStart = 5.dp, bottomEnd = 5.dp))
-                .background(CounterSlot)
-                .drawBehind {
-                    val lip = 1.dp.toPx()
-                    drawLine(CounterLine, Offset(0f, size.height - lip / 2), Offset(size.width, size.height - lip / 2), lip)
-                },
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp)
-                .height(12.dp)
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.26f), Color.Transparent))),
-        )
+        if (payments.crumbs.size > 1) EarlierCrumbs(payments.crumbs.drop(1))
+        if (payments.crumbs.isNotEmpty()) {
+            Total(payments.crumbs)
+            Spacer(Modifier.height(14.dp))
+            InkButton(
+                text = "Sweep these crumbs",
+                onClick = actions.onOpenSweep,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("open_sweep"),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text("Checks today's prices and shows what each crumb would buy.", style = ReceiptType.note)
+        }
+        DashedRule()
+        HearingRealPayments(payments, actions)
+        DashedRule()
+        SignOff()
     }
 }
 
@@ -384,38 +341,26 @@ private fun SignOff() {
 /** The keys on the counter: pick a practice payment, then ring it up. */
 @Composable
 private fun CounterKeys(payments: PaymentsUiState, actions: HomeActions) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Counter)
-            .drawBehind {
-                val lip = 1.dp.toPx()
-                drawLine(CounterLine, Offset(0f, lip / 2), Offset(size.width, lip / 2), lip)
-            }
-            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text("PRACTICE PAYMENT", style = ReceiptType.key, color = CounterTextFaded)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            payments.samples.forEachIndexed { index, sample ->
-                CounterKey(
-                    top = sample.name,
-                    bottom = sample.amount,
-                    selected = index == payments.selectedSample,
-                    onClick = { actions.onSelectSample(index) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("sample_$index"),
-                )
-            }
+    Text("PRACTICE PAYMENT", style = ReceiptType.key, color = CounterTextFaded)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        payments.samples.forEachIndexed { index, sample ->
+            CounterKey(
+                top = sample.name,
+                bottom = sample.amount,
+                selected = index == payments.selectedSample,
+                onClick = { actions.onSelectSample(index) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("sample_$index"),
+            )
         }
-        PrimaryKey(
-            text = if (payments.simulating) "Listening…" else "Simulate a payment",
-            onClick = actions.onSimulate,
-            modifier = Modifier.testTag("simulate"),
-            enabled = !payments.simulating,
-        )
     }
+    PrimaryKey(
+        text = if (payments.simulating) "Listening…" else "Simulate a payment",
+        onClick = actions.onSimulate,
+        modifier = Modifier.testTag("simulate"),
+        enabled = !payments.simulating,
+    )
 }
 
 private fun pathName(path: CapturePath): String = when (path) {

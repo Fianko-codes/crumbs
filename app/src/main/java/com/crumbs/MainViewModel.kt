@@ -5,12 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
+import com.crumbs.market.ProxyMarket
 import com.crumbs.payments.Crumb
 import com.crumbs.payments.CrumbLedger
 import com.crumbs.payments.NotificationAccess
 import com.crumbs.payments.PaymentListenerService
 import com.crumbs.payments.PaymentSimulator
 import com.crumbs.payments.SamplePayment
+import com.crumbs.sweep.Sweep
+import com.crumbs.sweep.UsMarket
+import com.crumbs.ui.SweepUiState
 import com.funkatronics.encoders.Base58
 import com.solanamobile.seekerconnect.DappIdentity
 import com.solanamobile.seekerconnect.SeekerConnect
@@ -19,6 +23,7 @@ import com.solanamobile.seekerconnect.SeekerConnectException
 import com.solanamobile.seekerconnect.android.MwaSeekerLink
 import com.solanamobile.seekerconnect.android.SharedPreferencesAuthorizationCache
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +31,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 data class WalletUiState(
     val address: String? = null,
@@ -62,6 +68,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _payments = MutableStateFlow(PaymentsUiState())
     val payments: StateFlow<PaymentsUiState> = _payments.asStateFlow()
+
+    /** Null while the sweep receipt is closed. */
+    private val _sweep = MutableStateFlow<SweepUiState?>(null)
+    val sweep: StateFlow<SweepUiState?> = _sweep.asStateFlow()
+    private var sweepJob: Job? = null
 
     init {
         seekerConnect.authorization
@@ -121,6 +132,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _payments.update { it.copy(simulating = false) }
             }
         }
+    }
+
+    /** Opens the sweep receipt and fetches today's prices for every company with crumbs. Also used to check again. */
+    fun openSweep() {
+        sweepJob?.cancel()
+        val crumbs = _payments.value.crumbs
+        _sweep.value = SweepUiState(loading = true)
+        sweepJob = viewModelScope.launch {
+            val prices = ProxyMarket.prices(Sweep.assetIds(crumbs))
+            val now = System.currentTimeMillis()
+            _sweep.value = if (prices.markets.isEmpty()) {
+                SweepUiState(loading = false, error = "Could not reach the price service. Check the connection and try again.")
+            } else {
+                SweepUiState(
+                    loading = false,
+                    plan = Sweep.plan(crumbs, prices.markets, prices.solUsd, UsMarket.isOpen(Instant.ofEpochMilli(now))),
+                    checkedAtMillis = now,
+                )
+            }
+        }
+    }
+
+    fun closeSweep() {
+        sweepJob?.cancel()
+        _sweep.value = null
     }
 
     private suspend fun perform(action: suspend () -> String?) {
