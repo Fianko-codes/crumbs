@@ -28,7 +28,7 @@ A sweep signed in the Fake Wallet on 11 Dec 2026, with the wallet at 0 SOL and C
 
 ## Try it
 
-The APK is attached to the latest release of this repository.
+**[Download the APK (crumbs-1.0.apk)](https://github.com/Fianko-codes/crumbs/releases/download/v1.0/crumbs-1.0.apk)**, from the [v1.0 release](https://github.com/Fianko-codes/crumbs/releases/tag/v1.0).
 
 1. Install the APK on a Seeker, or any phone or emulator with Android 8 or later.
 2. Have a wallet that speaks Mobile Wallet Adapter. The Seeker's own wallet works. On an emulator,
