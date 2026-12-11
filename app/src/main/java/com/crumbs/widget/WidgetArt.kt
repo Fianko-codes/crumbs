@@ -130,7 +130,7 @@ object WidgetArt {
         canvas.restore()
     }
 
-    private fun worth(usd: Double): String = "$" + String.format(Locale.US, if (usd < 1) "%.4f" else "%,.2f", usd)
+    private fun worth(usd: Double): String = "$" + String.format(Locale.US, if (usd > 0 && usd < 1) "%.4f" else "%,.2f", usd)
 
     private fun Paint.font(typeface: Typeface, size: Float): Paint = apply { this.typeface = typeface; textSize = size }
 

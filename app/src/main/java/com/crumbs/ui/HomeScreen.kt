@@ -80,6 +80,7 @@ data class HomeActions(
     val onOpenAppInfo: () -> Unit = {},
     val onOpenSweep: () -> Unit = {},
     val onOpenShelf: () -> Unit = {},
+    val onOpenReplay: () -> Unit = {},
 )
 
 /**
@@ -125,6 +126,9 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text("Checks today's prices and shows what each crumb would buy.", style = ReceiptType.note)
+        }
+        if (payments.crumbs.isNotEmpty() || payments.sweptCents > 0) {
+            InkLink("Replay the last 90 days", actions.onOpenReplay, Modifier.testTag("open_replay"))
         }
         if (wallet.address != null || payments.sweptCents > 0) {
             DashedRule()

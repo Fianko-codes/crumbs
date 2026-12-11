@@ -26,6 +26,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.crumbs.payments.NotificationAccess
 import com.crumbs.ui.HomeActions
 import com.crumbs.ui.HomeScreen
+import com.crumbs.ui.ReplayScreen
 import com.crumbs.ui.ShelfScreen
 import com.crumbs.ui.SweepScreen
 import com.crumbs.ui.theme.Counter
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
                 val payments by viewModel.payments.collectAsStateWithLifecycle()
                 val sweep by viewModel.sweep.collectAsStateWithLifecycle()
                 val shelf by viewModel.shelf.collectAsStateWithLifecycle()
+                val replay by viewModel.replay.collectAsStateWithLifecycle()
 
                 // Notification access is changed in system settings, so read it again on every return.
                 LifecycleResumeEffect(Unit) {
@@ -64,7 +66,16 @@ class MainActivity : ComponentActivity() {
                 Scaffold(modifier = Modifier.fillMaxSize(), containerColor = Counter) { innerPadding ->
                     val openSweep = sweep
                     val openShelf = shelf
-                    if (openSweep != null) {
+                    val openReplay = replay
+                    if (openReplay != null) {
+                        BackHandler { viewModel.closeReplay() }
+                        ReplayScreen(
+                            state = openReplay,
+                            onBack = viewModel::closeReplay,
+                            onAgain = viewModel::openReplay,
+                            modifier = Modifier.padding(innerPadding),
+                        )
+                    } else if (openSweep != null) {
                         BackHandler { viewModel.closeSweep() }
                         SweepScreen(
                             state = openSweep,
@@ -101,6 +112,7 @@ class MainActivity : ComponentActivity() {
                             onOpenAppInfo = { open(NotificationAccess.appInfo(this)) },
                             onOpenSweep = viewModel::openSweep,
                             onOpenShelf = viewModel::openShelf,
+                            onOpenReplay = viewModel::openReplay,
                         ),
                         modifier = Modifier.padding(innerPadding),
                     )

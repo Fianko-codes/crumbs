@@ -18,7 +18,9 @@ import com.crumbs.payments.SamplePayment
 import com.crumbs.payments.ShelfSnapshot
 import com.crumbs.payments.SweepRecord
 import com.crumbs.payments.SweptLine
+import com.crumbs.replay.Replay
 import com.crumbs.shelf.Shelf
+import com.crumbs.ui.ReplayUiState
 import com.crumbs.ui.ShelfUiState
 import com.crumbs.sweep.Sweep
 import com.crumbs.sweep.UsMarket
@@ -32,6 +34,9 @@ import com.solanamobile.seekerconnect.android.MwaSeekerLink
 import com.solanamobile.seekerconnect.android.SharedPreferencesAuthorizationCache
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogState
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,6 +95,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _shelf = MutableStateFlow<ShelfUiState?>(null)
     val shelf: StateFlow<ShelfUiState?> = _shelf.asStateFlow()
     private var shelfJob: Job? = null
+
+    /** Null while the replay is closed. */
+    private val _replay = MutableStateFlow<ReplayUiState?>(null)
+    val replay: StateFlow<ReplayUiState?> = _replay.asStateFlow()
+    private var replayJob: Job? = null
 
     init {
         seekerConnect.authorization
@@ -251,6 +261,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ShelfUiState(loading = false, owner = owner, snapshot = saved, error = "Could not reach devnet. Check the connection and try again.")
             }
         }
+    }
+
+    /** Opens the replay: this phone's crumbs bought every week for 90 days, priced from Coingecko's history. */
+    fun openReplay() {
+        replayJob?.cancel()
+        val week = Replay.week(CrumbLedger.ledger.value.crumbs)
+        _replay.value = ReplayUiState(loading = true)
+        replayJob = viewModelScope.launch {
+            val history = coroutineScope {
+                week.keys.map { company -> async { company.id to ProxyMarket.history(company.id) } }.awaitAll().toMap()
+            }
+            val result = Replay.run(week, history, System.currentTimeMillis())
+            _replay.value = if (result.lines.isEmpty()) {
+                ReplayUiState(loading = false, error = "Could not get the price history. Check the connection and try again.")
+            } else {
+                ReplayUiState(loading = false, result = result)
+            }
+        }
+    }
+
+    fun closeReplay() {
+        replayJob?.cancel()
+        _replay.value = null
     }
 
     fun closeShelf() {

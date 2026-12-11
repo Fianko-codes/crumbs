@@ -213,7 +213,7 @@ private fun Monogram(letter: String) {
 
 /** Small holdings need their fractions of a cent: $0.5127, but $12.40. */
 private fun worth(usd: Double): String =
-    if (usd < 1) "$" + String.format(Locale.US, "%.4f", usd) else Format.usd(usd)
+    if (usd > 0 && usd < 1) "$" + String.format(Locale.US, "%.4f", usd) else Format.usd(usd)
 
 private val ReadAt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM  HH:mm", Locale.US)
 

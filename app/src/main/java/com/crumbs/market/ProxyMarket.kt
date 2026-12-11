@@ -1,5 +1,6 @@
 package com.crumbs.market
 
+import com.crumbs.replay.PricePoint
 import com.crumbs.sweep.Market
 import com.crumbs.sweep.TokenQuote
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +95,20 @@ object ProxyMarket {
     /** Coingecko lower-cases symbols. Issuers write the ticker in capitals and keep their own suffix small: GOOGLx, GOOGLon. */
     private fun displaySymbol(token: String, ticker: String): String =
         if (ticker.isNotEmpty() && token.startsWith(ticker)) ticker.uppercase() + token.removePrefix(ticker) else token.uppercase()
+
+    /**
+     * Coingecko's aggregated price of a tokenized stock over the last [days] days, oldest first.
+     * It comes hourly, which is more than a replay needs, so it is thinned to four points a day.
+     */
+    suspend fun history(assetId: String, days: Int = 90): List<PricePoint> = attempt {
+        val prices = JSONObject(get("/rwas/$assetId/market_chart?days=$days")).getJSONArray("tokenized_prices")
+        (0 until prices.length())
+            .map { prices.getJSONArray(it) }
+            .filter { !it.isNull(1) }
+            .map { PricePoint(it.getLong(0), it.getDouble(1)) }
+            .filter { it.usd > 0 }
+            .let { points -> points.filterIndexed { i, _ -> i % 6 == 0 || i == points.lastIndex } }
+    }.orEmpty()
 
     private suspend fun get(path: String): String = withContext(Dispatchers.IO) {
         val connection = URL(PROXY_BASE + path).openConnection() as HttpURLConnection
