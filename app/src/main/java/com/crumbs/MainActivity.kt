@@ -30,6 +30,7 @@ import com.crumbs.ui.ShelfScreen
 import com.crumbs.ui.SweepScreen
 import com.crumbs.ui.theme.Counter
 import com.crumbs.ui.theme.CrumbsTheme
+import com.crumbs.widget.CrumbsWidget
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 
 class MainActivity : ComponentActivity() {
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
                             onBack = viewModel::closeShelf,
                             onRefresh = viewModel::openShelf,
                             onOpenLink = ::openLink,
+                            onPinWidget = if (CrumbsWidget.canPin(this)) ({ CrumbsWidget.pin(this) }) else null,
                             modifier = Modifier.padding(innerPadding),
                         )
                     } else HomeScreen(

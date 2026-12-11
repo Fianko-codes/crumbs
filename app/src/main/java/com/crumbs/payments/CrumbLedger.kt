@@ -32,6 +32,10 @@ object CrumbLedger {
     private val seen = HashSet<String>()
     private var file: File? = null
 
+    /** Called after every change, so the home-screen widget can redraw. */
+    @Volatile
+    var onChange: (() -> Unit)? = null
+
     /** Reads the saved ledger. Called once when the process starts, before anything is offered. */
     @Synchronized
     fun attach(file: File) {
@@ -94,5 +98,6 @@ object CrumbLedger {
             draft.writeText(LedgerFile.encode(_ledger.value))
             if (!draft.renameTo(target)) target.writeText(draft.readText())
         }
+        onChange?.invoke()
     }
 }

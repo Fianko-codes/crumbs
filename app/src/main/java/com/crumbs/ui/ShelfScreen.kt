@@ -60,6 +60,7 @@ fun ShelfScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onOpenLink: (String) -> Unit,
+    onPinWidget: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     ReceiptScaffold(
@@ -116,6 +117,14 @@ fun ShelfScreen(
                     Holdings(snapshot, onOpenLink)
                 }
             }
+        }
+
+        if (onPinWidget != null) {
+            DashedRule()
+            Text("ON YOUR HOME SCREEN", style = ReceiptType.lineStrong)
+            Spacer(Modifier.height(6.dp))
+            Text("A small receipt with the crumbs waiting and what the shelf is worth.", style = ReceiptType.note)
+            InkLink("Add the Crumbs widget", onPinWidget, Modifier.testTag("shelf_pin_widget"))
         }
 
         DashedRule()
