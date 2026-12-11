@@ -93,7 +93,8 @@ test('bad requests are named', async () => {
   const bad = [
     [{ owner: 'nobody', lines }, /owner is not a Solana address/],
     [{ owner, lines: [] }, /between 1 and 6 lines/],
-    [{ owner, lines: [{ ticker: 'googl', cents: 51, units: 0.001 }] }, /valid ticker/],
+    [{ owner, lines: [{ ticker: 'googl', cents: 51, units: 0.001 }] }, /no practice token for/],
+    [{ owner, lines: [{ ticker: 'ZZZZ', cents: 51, units: 0.001 }] }, /no practice token for/],
     [{ owner, lines: [lines[0], lines[0]] }, /appears twice/],
     [{ owner, lines: [{ ticker: 'GOOGL', cents: 0, units: 0.001 }] }, /cents is out of range/],
     [{ owner, lines: [{ ticker: 'GOOGL', cents: 51, units: 5000 }] }, /units is out of range/],

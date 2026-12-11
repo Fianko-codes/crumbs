@@ -22,10 +22,14 @@ import {
   getAssociatedTokenAddressSync,
 } from '@solana/spl-token'
 
+import tickers from './tickers.json' with { type: 'json' }
+
+/** The companies in the app's brand table and the default jar. Written by tools/brand_table.py. */
+const TICKERS = new Set(tickers)
+
 export const DEVNET_RPC = 'https://api.devnet.solana.com'
 export const DECIMALS = 9
 const MEMO_PROGRAM = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr')
-const TICKER = /^[A-Z][A-Z0-9.]{0,7}$/
 const MAX_LINES = 6
 const MAX_CENTS = 100_000
 const MAX_UNITS = 1_000
@@ -66,7 +70,7 @@ function checkedLines(lines) {
     const ticker = String(line?.ticker ?? '')
     const cents = Number(line?.cents)
     const units = Number(line?.units)
-    if (!TICKER.test(ticker)) throw new BadRequest('A line has no valid ticker.')
+    if (!TICKERS.has(ticker)) throw new BadRequest('A line names a company Crumbs has no practice token for.')
     if (seen.has(ticker)) throw new BadRequest(`${ticker} appears twice.`)
     seen.add(ticker)
     if (!Number.isInteger(cents) || cents < 1 || cents > MAX_CENTS) throw new BadRequest(`${ticker}: cents is out of range.`)
@@ -187,7 +191,7 @@ export async function sendSweep({ transaction, lastValidBlockHeight }, { connect
 /** The practice tokens a wallet holds, for the tickers asked about. */
 export async function shelf({ owner, tickers }, { connection, payer }) {
   const user = publicKey(owner, 'owner')
-  const wanted = [...new Set(String(tickers ?? '').split(',').filter((t) => TICKER.test(t)))].slice(0, 120)
+  const wanted = [...new Set(String(tickers ?? '').split(',').filter((t) => TICKERS.has(t)))]
   const byMint = new Map()
   for (const ticker of wanted) byMint.set((await practiceMint(payer.publicKey, ticker)).toBase58(), ticker)
 

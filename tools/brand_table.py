@@ -86,6 +86,10 @@ def main():
     lines += [")", ""]
     OUT.write_text("\n".join(lines))
 
+    # The proxy only makes practice tokens for these tickers and the default jar's.
+    tickers = sorted({c["ticker"] for c in kept} | {"SPY"})
+    (ROOT / "proxy/lib/tickers.json").write_text(json.dumps(tickers) + "\n")
+
     print(f"listed assets: {len(listed)}  asked: {len(wanted)}  kept: {len(kept)}")
     print("kept:", " ".join(f"{c['ticker']}({c['solana_tokens']})" for c in kept))
     print("not in Coingecko's list:", " ".join(not_listed) or "none")
