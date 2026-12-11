@@ -79,6 +79,7 @@ data class HomeActions(
     val onOpenNotificationAccess: () -> Unit = {},
     val onOpenAppInfo: () -> Unit = {},
     val onOpenSweep: () -> Unit = {},
+    val onOpenShelf: () -> Unit = {},
 )
 
 /**
@@ -124,6 +125,28 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text("Checks today's prices and shows what each crumb would buy.", style = ReceiptType.note)
+        }
+        if (wallet.address != null || payments.sweptCents > 0) {
+            DashedRule()
+            Text("THE SHELF", style = ReceiptType.lineStrong)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (payments.sweptCents > 0) {
+                    "${Money.crumb(payments.sweptCents)} of crumbs swept into practice tokens so far."
+                } else {
+                    "The practice tokens your wallet holds, priced today."
+                },
+                style = ReceiptType.note,
+                modifier = Modifier.testTag("swept_so_far"),
+            )
+            Spacer(Modifier.height(10.dp))
+            InkButton(
+                text = "Open the shelf",
+                onClick = actions.onOpenShelf,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("open_shelf"),
+            )
         }
         DashedRule()
         HearingRealPayments(payments, actions)

@@ -1,5 +1,6 @@
 package com.crumbs.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.crumbs.payments.Money
+import com.crumbs.payments.SweepRecord
 import com.crumbs.sweep.Check
 import com.crumbs.sweep.Format
 import com.crumbs.sweep.SweepLine
@@ -27,6 +31,7 @@ import com.crumbs.ui.receipt.DashedRule
 import com.crumbs.ui.receipt.DoubleRule
 import com.crumbs.ui.receipt.GhostKey
 import com.crumbs.ui.receipt.InkButton
+import com.crumbs.ui.receipt.InkLink
 import com.crumbs.ui.receipt.LeaderRow
 import com.crumbs.ui.receipt.PrimaryKey
 import com.crumbs.ui.receipt.PrintReveal
@@ -48,6 +53,11 @@ data class SweepUiState(
     val plan: SweepPlan? = null,
     val error: String? = null,
     val checkedAtMillis: Long = 0,
+    /** The wallet has the sweep, or devnet is confirming it. */
+    val signing: Boolean = false,
+    val signError: String? = null,
+    /** Set once devnet has confirmed the sweep. */
+    val done: SweepRecord? = null,
 )
 
 /**
@@ -57,20 +67,53 @@ data class SweepUiState(
 @Composable
 fun SweepScreen(
     state: SweepUiState,
+    walletConnected: Boolean,
     onBack: () -> Unit,
     onCheckAgain: () -> Unit,
+    onSign: () -> Unit,
+    onOpenShelf: () -> Unit,
+    onOpenLink: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(state.done, state.signError) { if (state.done != null || state.signError != null) scroll.animateScrollTo(0) }
+    val canBuy = state.plan?.buying?.isNotEmpty() == true
+
     ReceiptScaffold(
         modifier = modifier,
+        scroll = scroll,
         keys = {
-            PrimaryKey(
-                text = if (state.loading) "Checking prices…" else "Check prices again",
-                onClick = onCheckAgain,
-                modifier = Modifier.testTag("sweep_check_again"),
-                enabled = !state.loading,
-            )
-            GhostKey("Back to the crumbs", onBack, Modifier.testTag("sweep_back"))
+            when {
+                state.done != null -> {
+                    PrimaryKey("See the shelf", onOpenShelf, Modifier.testTag("sweep_see_shelf"))
+                    GhostKey("Back to the crumbs", onBack, Modifier.testTag("sweep_back"))
+                }
+                canBuy -> {
+                    PrimaryKey(
+                        text = when {
+                            state.signing -> "Waiting for the wallet…"
+                            walletConnected -> "Sign in wallet"
+                            else -> "Connect a wallet and sign"
+                        },
+                        onClick = onSign,
+                        modifier = Modifier.testTag("sweep_sign"),
+                        enabled = !state.signing,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GhostKey("Check again", onCheckAgain, Modifier.weight(1f).testTag("sweep_check_again"))
+                        GhostKey("Back", onBack, Modifier.weight(1f).testTag("sweep_back"))
+                    }
+                }
+                else -> {
+                    PrimaryKey(
+                        text = if (state.loading) "Checking prices…" else "Check prices again",
+                        onClick = onCheckAgain,
+                        modifier = Modifier.testTag("sweep_check_again"),
+                        enabled = !state.loading,
+                    )
+                    GhostKey("Back to the crumbs", onBack, Modifier.testTag("sweep_back"))
+                }
+            }
         },
     ) {
         Box(Modifier.fillMaxWidth()) {
@@ -86,6 +129,14 @@ fun SweepScreen(
             )
         }
         Spacer(Modifier.height(18.dp))
+
+        state.done?.let { Signed(it, onOpenLink) }
+        state.signError?.let {
+            Text("NOT SWEPT", style = ReceiptType.lineStrong, color = StampRed)
+            Spacer(Modifier.height(4.dp))
+            Text(it, style = ReceiptType.note, color = Ink, modifier = Modifier.testTag("sweep_sign_error"))
+            DashedRule()
+        }
 
         val plan = state.plan
         when {
@@ -117,6 +168,33 @@ fun SweepScreen(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/** What prints once devnet has confirmed the sweep. */
+@Composable
+private fun Signed(record: SweepRecord, onOpenLink: (String) -> Unit) {
+    Text(
+        "SWEPT",
+        style = ReceiptType.total,
+        modifier = Modifier
+            .highlighter(top = 0.16f, bottom = 0.9f, overhang = 3.dp)
+            .testTag("sweep_done"),
+    )
+    Spacer(Modifier.height(8.dp))
+    LeaderRow("SIGNED BY", "${record.owner.take(4)}…${record.owner.takeLast(4)}")
+    LeaderRow("TRANSACTION", "${record.signature.take(6)}…${record.signature.takeLast(4)}", rightModifier = Modifier.testTag("sweep_signature"))
+    LeaderRow("YOUR WALLET PAID", "NOTHING")
+    Spacer(Modifier.height(4.dp))
+    Text(
+        "Crumbs' own devnet key paid the fee and opened the token accounts. " +
+            "The tokens are practice tokens: they stand in for the real ones and are worth nothing.",
+        style = ReceiptType.note,
+    )
+    InkLink(
+        "See it on Solana Explorer",
+        { onOpenLink("https://explorer.solana.com/tx/${record.signature}?cluster=devnet") },
+    )
+    DashedRule()
 }
 
 @Composable

@@ -71,6 +71,8 @@ dependencies {
     implementation(libs.seeker.connect)
     implementation(libs.seeker.connect.compose)
     testImplementation(libs.junit)
+    // Android ships org.json on the phone. Unit tests run on the JVM and need their own copy.
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

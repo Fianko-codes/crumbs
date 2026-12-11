@@ -2,19 +2,20 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Keypair, PublicKey, Transaction } from '@solana/web3.js'
 import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token'
-import { BadRequest, buildSweep, practiceMint, sendSweep, shelf } from '../lib/practice.mjs'
+import { BadRequest, OutOfFunds, buildSweep, practiceMint, sendSweep, shelf } from '../lib/practice.mjs'
 
 const payer = Keypair.generate()
 const user = Keypair.generate()
 const BLOCKHASH = 'GfVcyD4kkTrj4bKc7WA9sZCin9JDbdT4Zkd3EittNR1W'
 
 /** A stand-in for devnet that records what it was sent. */
-function fakeDevnet({ existingMints = [], tokenAccounts = [] } = {}) {
+function fakeDevnet({ existingMints = [], tokenAccounts = [], balance = 2_000_000_000 } = {}) {
   const sent = []
   return {
     sent,
     getMultipleAccountsInfo: async (keys) => keys.map((k) => (existingMints.includes(k.toBase58()) ? { lamports: 1 } : null)),
     getMinimumBalanceForRentExemption: async () => 1_461_600,
+    getBalance: async () => balance,
     getLatestBlockhash: async () => ({ blockhash: BLOCKHASH, lastValidBlockHeight: 1000 }),
     sendRawTransaction: async (raw) => {
       sent.push(Transaction.from(raw))
@@ -85,6 +86,12 @@ test('a signed sweep is sent, and anything else is refused', async () => {
   foreign.sign(user)
   await assert.rejects(sendSweep({ transaction: foreign.serialize().toString('base64') }, context), /not built by Crumbs/)
   await assert.rejects(sendSweep({ transaction: 'not base64 at all' }, context), BadRequest)
+})
+
+test('an empty fee payer says so before anything is built', async () => {
+  const connection = fakeDevnet({ balance: 1_000_000 })
+  await assert.rejects(buildSweep({ owner: user.publicKey.toBase58(), lines }, { connection, payer }), OutOfFunds)
+  assert.equal(connection.sent.length, 0)
 })
 
 test('bad requests are named', async () => {

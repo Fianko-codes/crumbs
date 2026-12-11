@@ -38,6 +38,12 @@ const MINTS_PER_TRANSACTION = 5
 /** A request the caller got wrong. The message is safe to send back. */
 export class BadRequest extends Error {}
 
+/** Crumbs' devnet key cannot pay for another sweep. The message is safe to send back. */
+export class OutOfFunds extends Error {}
+
+// Enough for a sweep of six new companies: six mints, six token accounts and the fees.
+const LOWEST_BALANCE = 25_000_000
+
 export function devnet() {
   return new Connection(DEVNET_RPC, 'confirmed')
 }
@@ -124,6 +130,9 @@ async function ensureMints(connection, payer, mints) {
 export async function buildSweep({ owner, lines }, { connection, payer }) {
   const user = publicKey(owner, 'owner')
   const checked = checkedLines(lines)
+  if ((await connection.getBalance(payer.publicKey)) < LOWEST_BALANCE) {
+    throw new OutOfFunds("Crumbs' devnet fee payer has run out of practice SOL, so it cannot pay for this sweep. Nothing was sent.")
+  }
   const mints = await Promise.all(
     checked.map(async (line) => ({ ...line, address: await practiceMint(payer.publicKey, line.ticker) })),
   )

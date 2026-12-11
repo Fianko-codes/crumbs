@@ -27,6 +27,7 @@ object Brands {
 
     /** How many companies the table holds, and the day it was checked against the live list. */
     val size: Int get() = LISTED_BRANDS.size
+    val companies: List<Company> get() = LISTED_BRANDS.map { it.company }
     val checkedOn: String get() = BRAND_TABLE_DATE
 
     /** The first known brand named in [text], preferring longer names, or null. */

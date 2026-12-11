@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -25,6 +26,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.crumbs.payments.NotificationAccess
 import com.crumbs.ui.HomeActions
 import com.crumbs.ui.HomeScreen
+import com.crumbs.ui.ShelfScreen
 import com.crumbs.ui.SweepScreen
 import com.crumbs.ui.theme.Counter
 import com.crumbs.ui.theme.CrumbsTheme
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
                 val wallet by viewModel.uiState.collectAsStateWithLifecycle()
                 val payments by viewModel.payments.collectAsStateWithLifecycle()
                 val sweep by viewModel.sweep.collectAsStateWithLifecycle()
+                val shelf by viewModel.shelf.collectAsStateWithLifecycle()
 
                 // Notification access is changed in system settings, so read it again on every return.
                 LifecycleResumeEffect(Unit) {
@@ -59,12 +62,26 @@ class MainActivity : ComponentActivity() {
 
                 Scaffold(modifier = Modifier.fillMaxSize(), containerColor = Counter) { innerPadding ->
                     val openSweep = sweep
+                    val openShelf = shelf
                     if (openSweep != null) {
                         BackHandler { viewModel.closeSweep() }
                         SweepScreen(
                             state = openSweep,
+                            walletConnected = wallet.address != null,
                             onBack = viewModel::closeSweep,
                             onCheckAgain = viewModel::openSweep,
+                            onSign = { viewModel.signSweep(this) },
+                            onOpenShelf = viewModel::openShelf,
+                            onOpenLink = ::openLink,
+                            modifier = Modifier.padding(innerPadding),
+                        )
+                    } else if (openShelf != null) {
+                        BackHandler { viewModel.closeShelf() }
+                        ShelfScreen(
+                            state = openShelf,
+                            onBack = viewModel::closeShelf,
+                            onRefresh = viewModel::openShelf,
+                            onOpenLink = ::openLink,
                             modifier = Modifier.padding(innerPadding),
                         )
                     } else HomeScreen(
@@ -81,6 +98,7 @@ class MainActivity : ComponentActivity() {
                             onOpenNotificationAccess = { open(NotificationAccess.accessSettings(this)) },
                             onOpenAppInfo = { open(NotificationAccess.appInfo(this)) },
                             onOpenSweep = viewModel::openSweep,
+                            onOpenShelf = viewModel::openShelf,
                         ),
                         modifier = Modifier.padding(innerPadding),
                     )
@@ -93,6 +111,10 @@ class MainActivity : ComponentActivity() {
     private fun mayAskToPost(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+    private fun openLink(url: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
 
     private fun open(intent: Intent) {
         runCatching { startActivity(intent) }

@@ -1,4 +1,4 @@
-import { BadRequest, buildSweep, devnet, feePayer, sendSweep, shelf, status } from '../lib/practice.mjs'
+import { BadRequest, OutOfFunds, buildSweep, devnet, feePayer, sendSweep, shelf, status } from '../lib/practice.mjs'
 
 // GET  /v1/practice/status              who pays the devnet fees, and its balance
 // GET  /v1/practice/shelf?owner=&tickers=   the practice tokens a wallet holds
@@ -21,6 +21,7 @@ async function run(request, actions) {
     return reply(200, await handler(url, { connection: devnet(), payer: feePayer() }))
   } catch (error) {
     if (error instanceof BadRequest) return reply(400, { error: error.message })
+    if (error instanceof OutOfFunds) return reply(503, { error: error.message })
     console.error(error)
     return reply(502, { error: 'Devnet did not accept that. Try again in a moment.' })
   }

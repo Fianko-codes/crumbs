@@ -5,13 +5,21 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
+import com.crumbs.market.PracticeLine
+import com.crumbs.market.ProxyException
 import com.crumbs.market.ProxyMarket
+import com.crumbs.market.ProxyPractice
 import com.crumbs.payments.Crumb
 import com.crumbs.payments.CrumbLedger
 import com.crumbs.payments.NotificationAccess
 import com.crumbs.payments.PaymentListenerService
 import com.crumbs.payments.PaymentSimulator
 import com.crumbs.payments.SamplePayment
+import com.crumbs.payments.ShelfSnapshot
+import com.crumbs.payments.SweepRecord
+import com.crumbs.payments.SweptLine
+import com.crumbs.shelf.Shelf
+import com.crumbs.ui.ShelfUiState
 import com.crumbs.sweep.Sweep
 import com.crumbs.sweep.UsMarket
 import com.crumbs.ui.SweepUiState
@@ -31,6 +39,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.time.Instant
 
 data class WalletUiState(
@@ -45,7 +54,10 @@ data class PaymentsUiState(
     val samples: List<SamplePayment> = PaymentSimulator.samples,
     val selectedSample: Int = 0,
     val simulating: Boolean = false,
+    /** Crumbs no sweep has spent yet. */
     val crumbs: List<Crumb> = emptyList(),
+    /** Cents that sweeps on this phone have turned into practice tokens. */
+    val sweptCents: Int = 0,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -74,14 +86,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val sweep: StateFlow<SweepUiState?> = _sweep.asStateFlow()
     private var sweepJob: Job? = null
 
+    /** Null while the shelf is closed. */
+    private val _shelf = MutableStateFlow<ShelfUiState?>(null)
+    val shelf: StateFlow<ShelfUiState?> = _shelf.asStateFlow()
+    private var shelfJob: Job? = null
+
     init {
         seekerConnect.authorization
             .onEach { authorization -> _uiState.update { it.copy(address = authorization?.accounts?.first()?.address) } }
             .launchIn(viewModelScope)
         viewModelScope.launch { seekerConnect.restore() }
 
-        CrumbLedger.crumbs
-            .onEach { crumbs -> _payments.update { it.copy(crumbs = crumbs) } }
+        CrumbLedger.ledger
+            .onEach { ledger ->
+                _payments.update { state ->
+                    state.copy(
+                        crumbs = ledger.crumbs.filter { it.sweptIn == null },
+                        sweptCents = ledger.sweeps.sumOf { sweep -> sweep.lines.sumOf { it.cents } },
+                    )
+                }
+            }
             .launchIn(viewModelScope)
         PaymentListenerService.connected
             .onEach { connected -> _payments.update { it.copy(listenerConnected = connected) } }
@@ -157,6 +181,81 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun closeSweep() {
         sweepJob?.cancel()
         _sweep.value = null
+    }
+
+    /**
+     * Has the wallet sign the sweep on the receipt, then sends it.
+     *
+     * The proxy builds the transaction and has already signed it as fee payer, so the wallet pays
+     * nothing. The crumbs are marked as spent only after devnet confirms.
+     */
+    fun signSweep(host: ComponentActivity) {
+        val state = _sweep.value ?: return
+        val plan = state.plan ?: return
+        val buying = plan.buying.filter { it.token != null && it.units != null }
+        if (state.signing || state.done != null || buying.isEmpty()) return
+        _sweep.value = state.copy(signing = true, signError = null)
+        host.lifecycleScope.launch {
+            var done: SweepRecord? = null
+            var error: String? = null
+            try {
+                val owner = _uiState.value.address ?: seekerConnect.connect(host).accounts.first().address
+                val built = ProxyPractice.build(owner, buying.map { PracticeLine(it.company.ticker, it.cents, it.units!!) })
+                val signed = seekerConnect.signTransactions(host, listOf(built.transaction)).single()
+                val signature = ProxyPractice.send(signed, built.lastValidBlockHeight)
+                val record = SweepRecord(
+                    signature = signature,
+                    owner = owner,
+                    atMillis = System.currentTimeMillis(),
+                    lines = buying.map { SweptLine(it.company, it.token!!.symbol, it.cents, it.units!!, it.token.priceUsd) },
+                )
+                CrumbLedger.recordSweep(record, buying.flatMap { it.crumbIds })
+                done = record
+            } catch (e: SeekerConnectException) {
+                error = "The wallet did not sign (${e.code}). Nothing was sent."
+            } catch (e: ProxyException) {
+                error = e.message
+            } catch (e: IOException) {
+                error = "Could not reach the practice service. Nothing was sent."
+            } finally {
+                _sweep.update { it?.copy(signing = false, done = done, signError = error) }
+            }
+        }
+    }
+
+    /** Opens the shelf and reads the wallet's practice tokens from devnet. Also used to refresh. */
+    fun openShelf() {
+        shelfJob?.cancel()
+        sweepJob?.cancel()
+        _sweep.value = null
+        val owner = _uiState.value.address
+        if (owner == null) {
+            _shelf.value = ShelfUiState(loading = false)
+            return
+        }
+        val ledger = CrumbLedger.ledger.value
+        val saved = ledger.shelf?.takeIf { it.owner == owner }
+        _shelf.value = ShelfUiState(loading = true, owner = owner, snapshot = saved)
+        shelfJob = viewModelScope.launch {
+            _shelf.value = try {
+                val holdings = ProxyPractice.shelf(owner, Shelf.companies.map { it.ticker })
+                val byTicker = Shelf.companies.associateBy { it.ticker }
+                val ids = holdings.mapNotNull { byTicker[it.ticker]?.id }
+                val markets = if (ids.isEmpty()) emptyMap() else ProxyMarket.prices(ids).markets
+                val snapshot = ShelfSnapshot(owner, System.currentTimeMillis(), Shelf.rows(holdings, ledger.sweeps, markets, owner))
+                CrumbLedger.rememberShelf(snapshot)
+                ShelfUiState(loading = false, owner = owner, snapshot = snapshot)
+            } catch (e: ProxyException) {
+                ShelfUiState(loading = false, owner = owner, snapshot = saved, error = e.message)
+            } catch (e: IOException) {
+                ShelfUiState(loading = false, owner = owner, snapshot = saved, error = "Could not reach devnet. Check the connection and try again.")
+            }
+        }
+    }
+
+    fun closeShelf() {
+        shelfJob?.cancel()
+        _shelf.value = null
     }
 
     private suspend fun perform(action: suspend () -> String?) {
