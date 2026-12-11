@@ -36,6 +36,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.crumbs.PaymentsUiState
 import com.crumbs.WalletUiState
+import com.crumbs.payments.Brands
 import com.crumbs.payments.CapturePath
 import com.crumbs.payments.Company
 import com.crumbs.payments.Crumb
@@ -370,6 +371,13 @@ private fun SignOff() {
             style = ReceiptType.note,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "${Brands.size} COMPANIES WITH A TOKEN ON SOLANA\nCHECKED ${Brands.checkedOn} · DATA BY COINGECKO API",
+            style = ReceiptType.note,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testTag("attribution"),
+        )
     }
 }
 
@@ -435,7 +443,7 @@ private fun HomeScreenPreview() {
                         id = "2",
                         payment = Payment("Google Play", 749),
                         cents = 51,
-                        destination = Destination.Listed(Company("Alphabet", "GOOGL")),
+                        destination = Destination.Listed(Company("Alphabet", "GOOGL", "alphabet-class-a")),
                         path = CapturePath.LISTENER,
                         pathNote = "The notification listener caught the notification Android posted.",
                         atMillis = 0,

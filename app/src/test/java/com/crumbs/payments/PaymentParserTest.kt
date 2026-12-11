@@ -63,4 +63,11 @@ class PaymentParserTest {
         assertEquals(0, Money.roundUpCents(800))
         assertEquals("$1.20", Money.crumb(120))
     }
+
+    @Test
+    fun aPaymentMadeWithGooglePayGoesToTheShopNotToAlphabet() {
+        val parsed = PaymentParser.parse(notice("Google Pay", "You paid $4.25 at Sunrise Corner Shop"))!!
+        assertEquals(Destination.DefaultJar, parsed.destination)
+        assertEquals("60¢ for Starbucks", crumb("Google Wallet", "You paid $5.40 at Starbucks with Visa ••4242"))
+    }
 }

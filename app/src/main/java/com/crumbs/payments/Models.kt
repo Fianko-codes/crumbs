@@ -17,6 +17,8 @@ data class Payment(
 data class Company(
     val name: String,
     val ticker: String,
+    /** Coingecko's id for the tokenized asset, as used in `/rwas/{id}`. */
+    val id: String,
 )
 
 /** Where a crumb goes: the company that was paid, or the user's default jar when no listed company matches. */
