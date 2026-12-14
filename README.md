@@ -2,56 +2,61 @@
 
 Round-ups in the company you just paid.
 
-Google Play charges you $7.49, so 51¢ is set aside for Alphabet. Lunch at McDonald's, 70¢ for
-McDonald's. A corner shop with no listed company, 75¢ for an S&P 500 jar. When the crumbs are worth
-buying, one signature in your Solana wallet sweeps them into tokenized stock.
-
-Crumbs is a native Android app for the Solana Seeker, built for the Seeker Mobile Apps track of the
-Long Tail hackathon (Coingecko API x Superteam). It only makes sense on a phone: the trigger is the
-payment notification in the shade, the sweep is one tap in the wallet, and the result sits on the
-home screen as a widget.
-
-**This build uses practice tokens on Solana devnet. Nothing is spent and no real stock token is
-bought.** Every price and every decision on the sweep receipt is live mainnet data.
-
-Data by Coingecko API.
-
 | A payment becomes a crumb | The sweep receipt | The shelf | The widget |
 |---|---|---|---|
 | ![A crumb](docs/screens/1-crumb.png) | ![The sweep receipt](docs/screens/2-sweep.png) | ![The shelf](docs/screens/4-shelf.png) | ![The widget](docs/screens/5-widget.png) |
 
-More in `docs/screens`: [the receipt after signing](docs/screens/3-swept.png) and
-[the 90-day replay](docs/screens/6-replay.png).
+Google Play charges you $7.49, and 51¢ gets set aside for Alphabet. Lunch at McDonald's puts 70¢
+toward McDonald's. The corner shop isn't a listed company, so its 75¢ goes into an S&P 500 jar.
+When the crumbs are worth buying, you sign once in your Solana wallet and they're swept into
+tokenized stock.
 
-A sweep signed in the Fake Wallet on 11 Dec 2026, with the wallet at 0 SOL and Crumbs paying the fee:
+I built Crumbs for the Seeker Mobile Apps track of the Long Tail hackathon (Coingecko API x
+Superteam). It's a native Android app for the Solana Seeker, and it has to be one: it starts from
+the payment notification on your phone, the sweep is a single tap in your wallet, and what you hold
+sits in a widget on your home screen.
+
+Before you install it, know that this build runs on Solana devnet with practice tokens. Nothing is
+spent and no real stock token is bought. The data is real: every price and every decision on the
+sweep receipt comes from live mainnet data.
+
+Data by Coingecko API.
+
+There are two more screenshots in `docs/screens`: [the receipt after signing](docs/screens/3-swept.png)
+and [the 90-day replay](docs/screens/6-replay.png). And here is a sweep that went through on
+11 Dec 2026, signed in the Fake Wallet with 0 SOL in it while Crumbs paid the fee:
 [Rsnv5S…zf6B on Solana Explorer](https://explorer.solana.com/tx/Rsnv5SVkzoArqrwgb2YuCFmGKKTekoaqFd5H5TEAwGbgHVPyxPCj1ymQ7WrhaYjAFutCo349KuE9t5nieS5zf6B?cluster=devnet).
 
 ## Try it
 
-**[Download the APK (crumbs-1.0.apk)](https://github.com/Fianko-codes/crumbs/releases/download/v1.0/crumbs-1.0.apk)**, from the [v1.0 release](https://github.com/Fianko-codes/crumbs/releases/tag/v1.0).
+[Download crumbs-1.0.apk](https://github.com/Fianko-codes/crumbs/releases/download/v1.0/crumbs-1.0.apk)
+(it's on the [v1.0 release](https://github.com/Fianko-codes/crumbs/releases/tag/v1.0)).
 
-1. Install the APK on a Seeker, or any phone or emulator with Android 8 or later.
-2. Have a wallet that speaks Mobile Wallet Adapter. The Seeker's own wallet works. On an emulator,
-   install the Fake Wallet from the
+1. Install it on a Seeker, or on any phone or emulator running Android 8 or later.
+2. You need a wallet that speaks Mobile Wallet Adapter. The Seeker's own wallet works. On an
+   emulator, install the Fake Wallet from the
    [mobile-wallet-adapter](https://github.com/solana-mobile/mobile-wallet-adapter) repository.
-3. Open Crumbs and press **Simulate a payment**. It posts a real notification on the phone. Three
-   practice payments are on the keys: Google Play, McDonald's and a corner shop.
-4. Press **Sweep these crumbs**. The receipt checks today's prices and prints what each crumb buys and why.
-5. Press **Sign in wallet** and approve. Your wallet signs and pays nothing.
+3. Open Crumbs and press **Simulate a payment**. It posts a real notification on the phone. The
+   keys hold three practice payments: Google Play, McDonald's and a corner shop.
+4. Press **Sweep these crumbs**. The receipt checks today's prices and prints what each crumb buys,
+   and why.
+5. Press **Sign in wallet** and approve. Your wallet signs but pays nothing.
 6. Press **See the shelf**. From there you can add the home-screen widget and open the transaction
    on Solana Explorer.
-7. Back on the first receipt, **Replay the last 90 days** shows what these crumbs would have come to
-   as a weekly habit.
+7. Back on the first receipt, **Replay the last 90 days** shows what these crumbs would have come
+   to as a weekly habit.
 
-You do not need notification access to try it. Without it, Simulate hands the same text straight to
-the parser, and the receipt says which path ran. To let Crumbs hear payments from other apps, follow
-the steps printed on the receipt. After a browser install Android adds a detour, which
-[docs/restricted-settings.md](docs/restricted-settings.md) records step by step.
+You can skip notification access. Without it, Simulate hands the same text straight to the parser,
+and the receipt tells you which path ran. If you want Crumbs to hear payments from your other apps,
+follow the steps printed on the receipt. Android makes this harder for an app installed from a
+browser, and I wrote down exactly what happens in
+[docs/restricted-settings.md](docs/restricted-settings.md).
 
 ## How Coingecko API is used
 
-Coingecko decides everything on the sweep receipt. The app calls it through the proxy in `proxy/`,
-which holds the key. No key is in the app or in this repository.
+Coingecko decides everything on the sweep receipt. The app never calls it directly. Requests go
+through the small proxy in `proxy/`, which holds the key, so there is no key in the app or in this
+repository.
 
 | What Crumbs needs to know | Endpoint | Where |
 |---|---|---|
@@ -62,106 +67,132 @@ which holds the key. No key is in the app or in this repository.
 | What a token account costs in dollars | `/simple/price?ids=solana` | `market/ProxyMarket.kt` |
 | 90 days of prices for the replay | `/rwas/{id}/market_chart?days=90` | `market/ProxyMarket.kt`, `replay/Replay.kt` |
 
-For each company with crumbs, `sweep/Sweep.kt` makes these decisions and the receipt prints each one:
+`sweep/Sweep.kt` takes those answers and works through each company that has crumbs.
 
-1. **Token.** Of the issuers' tokens with a healthy pool, the one priced closest to the share.
-2. **Pool.** The pool must hold $50,000 and have traded in the last 24 hours. A company with no
-   such pool has its crumbs moved to the S&P 500 jar.
-3. **Fair.** The token must be within 1.5% of the share price. If not, the crumbs are held back,
-   and the receipt says whether the US market was shut at the time.
-4. **Size.** The crumbs must be worth three times what a new token account costs, at today's SOL price.
-5. **Verdict.** Buy, held back, or moved to the jar, with the reason in a sentence.
+It first picks a token: of the issuers' tokens with a healthy pool, the one priced closest to the
+share. A healthy pool holds at least $50,000 and has traded in the last 24 hours. A company without
+one has its crumbs moved to the S&P 500 jar.
+
+Then the token has to be within 1.5% of the share price. If it isn't, the crumbs are held back, and
+the receipt says whether the US market was shut at the time.
+
+Last, the crumbs have to be worth three times what a new token account costs at today's SOL price.
+
+The receipt prints each of these checks (TOKEN, POOL, FAIR, SIZE) and then the verdict: buy, held
+back, or moved to the jar, with the reason in a sentence.
 
 The shelf prices each holding at the real token's deepest pool, and the widget shows the total.
 
 ## How Solana Mobile is used
 
-- The project started from Solana Mobile's `kotlin-compose-minimal` template.
-- **Seeker Connect SDK and Mobile Wallet Adapter** (`MainViewModel.kt`): connect on `solana:devnet`,
-  restore the cached authorization on launch, sign a message, and sign the sweep transaction with
-  `signTransactions`.
-- **The sweep is one transaction and one signature.** The proxy builds it: for each company it opens
-  the user's token account and mints the practice tokens, and a memo lists what was swept with the
-  user as its signer. Crumbs' own devnet key is the fee payer, so a wallet with no funds completes
-  the whole loop. The proxy sends only transactions it built.
-- **Non-custodial.** The phone holds no key. The proxy's key is devnet-only and can mint practice
-  tokens, nothing else.
-- **The shelf is read back from the wallet** on devnet, so it is right after a reinstall.
-- **Phone-only parts**: a `NotificationListenerService` that hears payments, parsing on the device,
-  and a home-screen widget.
-- The app's wallet identity is the proxy's domain, which serves Digital Asset Links for the release
-  certificate (`proxy/lib/assetlinks.json`).
+The project started from Solana Mobile's `kotlin-compose-minimal` template. The first commit is from
+8 Dec 2026, so everything here was built during the hackathon.
 
-## What is real and what is practice
+The wallet code is in `MainViewModel.kt` and uses the Seeker Connect SDK over Mobile Wallet Adapter.
+It connects on `solana:devnet`, restores the cached authorization on launch, signs a message, and
+signs the sweep with `signTransactions`.
 
-| Real | Practice |
-|---|---|
-| The notification listener and the parser | The three payments on the keys are samples |
-| Every price, pool and decision on the sweep receipt (live mainnet data) | The tokens minted are practice tokens on devnet, worth nothing |
-| The wallet connection and the signature | Crumbs pays the devnet fees |
-| The transaction, which you can open on Solana Explorer | No swap happens on mainnet |
+A sweep is one transaction and one signature. The proxy builds it: for each company it opens your
+token account and mints the practice tokens, and it adds a memo that lists what was swept, with you
+as its signer. Crumbs' own devnet key is the fee payer, which is why a wallet with no funds can
+finish the whole loop. The proxy only sends transactions it built itself.
+
+Crumbs is non-custodial. The phone holds no key, and the proxy's key is devnet-only: it can mint
+practice tokens and nothing else.
+
+The shelf is read back from your wallet on devnet, so it's still right after a reinstall.
+
+The parts that need a phone are the `NotificationListenerService` that hears payments, the parsing
+done on the device, and the home-screen widget.
+
+The app's wallet identity is the proxy's domain, which serves Digital Asset Links for the release
+certificate (`proxy/lib/assetlinks.json`).
+
+## What's real and what's practice
+
+Real:
+
+- the notification listener and the parser
+- every price, pool and decision on the sweep receipt (live mainnet data)
+- the wallet connection and the signature
+- the transaction, which you can open on Solana Explorer
+
+Practice:
+
+- the three payments on the keys are samples
+- the tokens minted are practice tokens on devnet, worth nothing
+- Crumbs pays the devnet fees
+- no swap happens on mainnet
 
 ## Privacy
 
-Notifications are read and matched on the phone against the bundled brand table. Nothing about a
-purchase is sent anywhere. The app sends only token ids and mints to the proxy to get prices, and
-your wallet address to devnet to read the shelf.
+Notifications are read and matched on your phone, against the bundled brand table. Nothing about a
+purchase is sent anywhere. What does leave the phone: token ids and mints, to get prices, and your
+wallet address, so the proxy can read your shelf from devnet and build the sweep.
 
 ## Build it yourself
 
-The app needs JDK 17 and the Android SDK.
+You need JDK 17 and the Android SDK.
 
-    ./gradlew :app:testDebugUnitTest      # unit tests
-    ./gradlew :app:assembleDebug          # debug APK in app/build/outputs/apk/debug
+```
+./gradlew :app:testDebugUnitTest      # unit tests
+./gradlew :app:assembleDebug          # debug APK lands in app/build/outputs/apk/debug
+```
 
-The app talks to the deployed proxy at the address in `PROXY_BASE`
+The app talks to my deployed proxy, at the address in `PROXY_BASE`
 (`app/src/main/java/com/crumbs/market/ProxyMarket.kt`). To run your own:
 
-    cd proxy
-    npm install
-    npm test                              # needs no key and no network
-    cp .env.example .env.local            # then fill in your own values
-    vercel deploy --prod
+```
+cd proxy
+npm install
+npm test                              # needs no key and no network
+cp .env.example .env.local            # then fill in your own values
+vercel deploy --prod
+```
 
 `proxy/.env.example` lists the three settings: your Coingecko key, the plan, and a devnet-only
-keypair funded from the [devnet faucet](https://faucet.solana.com). `proxy/README.md` has the routes.
+keypair funded from the [devnet faucet](https://faucet.solana.com). The routes are described in
+`proxy/README.md`.
 
 To rebuild the brand table from Coingecko's current list:
 
-    python3 tools/brand_table.py
+```
+python3 tools/brand_table.py
+```
 
 A signed release needs your own keystore. Its path and passwords come from Gradle properties or the
 environment (`crumbsKeystorePath` and the others at the top of `app/build.gradle.kts`), never from a
 file in the tree.
 
-## Layout
+## Where things are
 
-| Path | What is there |
-|---|---|
-| `app/src/main/java/com/crumbs/payments` | Listener, parser, brand table, the ledger |
-| `app/src/main/java/com/crumbs/sweep` | The sweep rules and the US market clock |
-| `app/src/main/java/com/crumbs/market` | The proxy clients: prices and practice tokens |
-| `app/src/main/java/com/crumbs/shelf`, `replay`, `widget` | Shelf, replay and the home-screen widget |
-| `app/src/main/java/com/crumbs/ui` | The receipts |
-| `proxy` | The serverless proxy: Coingecko routes and practice tokens |
-| `tools` | The brand table generator and its list of companies |
-| `docs` | Screenshots, the restricted-settings record, the video script |
+```
+app/src/main/java/com/crumbs/
+  payments/                 listener, parser, brand table, the ledger
+  sweep/                    the sweep rules and the US market clock
+  market/                   the proxy clients: prices and practice tokens
+  shelf/ replay/ widget/    shelf, replay and the home-screen widget
+  ui/                       the receipts
+proxy/                      the serverless proxy: Coingecko routes and practice tokens
+tools/                      the brand table generator and its list of companies
+docs/                       screenshots, the restricted-settings record, the video script
+```
 
-## Limits
+## What it doesn't do yet
 
-- Practice tokens only. Swapping on mainnet is not built.
-- The proxy's devnet key is funded by hand from the faucet. If it runs dry, the receipt says so and
+- It only handles practice tokens. Swapping on mainnet isn't built.
+- I fund the proxy's devnet key by hand from the faucet. If it runs dry, the receipt says so and
   nothing is sent. The practice routes have no rate limit.
-- The market clock knows weekdays and New York hours, not US holidays.
-- The parser reads dollar amounts and a small set of payment phrasings in English.
-- The brand table has 57 companies with a token on Solana, checked on the date the app prints.
-- The replay counts no fees and uses Coingecko's price across all of a company's tokens.
-- The Fake Wallet still shows "Verification failed" for Crumbs on its consent sheet, although the
-  asset links are served. Connecting and signing are not affected. The cause is not found yet.
-- Crumbs is not in the Solana dApp Store yet.
+- The market clock knows weekdays and New York hours, but not US holidays.
+- The parser reads dollar amounts and a small set of payment phrasings, in English.
+- The brand table has 57 companies with a token on Solana. The app prints the date it was checked.
+- The replay counts no fees, and it uses Coingecko's price across all of a company's tokens.
+- The Fake Wallet shows "Verification failed" for Crumbs on its consent sheet, even though the
+  asset links are served. Connecting and signing work regardless. I haven't found the cause.
+- Crumbs isn't in the Solana dApp Store yet.
 
 ## Credits
 
-- Data by Coingecko API.
-- Fonts: Caprasimo and IBM Plex Mono, both under the SIL Open Font License (`licenses/`).
-- Built on Solana Mobile's Kotlin Compose template and Seeker Connect SDK.
+Data by Coingecko API. The fonts are Caprasimo and IBM Plex Mono, both under the SIL Open Font
+License (see `licenses/`). The app is built on Solana Mobile's Kotlin Compose template and Seeker
+Connect SDK.
