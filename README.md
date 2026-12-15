@@ -2,6 +2,8 @@
 
 Round-ups in the company you just paid.
 
+**[Watch the demo video (2:28)](https://youtu.be/Ig9KSnuqu4Q)**
+
 | A payment becomes a crumb | The sweep receipt | The shelf | The widget |
 |---|---|---|---|
 | ![A crumb](docs/screens/1-crumb.png) | ![The sweep receipt](docs/screens/2-sweep.png) | ![The shelf](docs/screens/4-shelf.png) | ![The widget](docs/screens/5-widget.png) |
